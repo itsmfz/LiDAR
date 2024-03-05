@@ -4,7 +4,9 @@ import csv
 from datetime import datetime
 from mpu6050 import mpu6050
 from rplidar import RPLidar
+
 import math
+from datetime import datetime
 
 # Initialize the MPU6050 sensor
 mpu = mpu6050(0x68)
@@ -17,9 +19,14 @@ duration = 10  # Example: Collect data for 10 seconds
 
 # Function to convert timestamp string to seconds
 def timestamp_to_seconds(timestamp_str):
+    # Strip leading and trailing spaces from the timestamp string
+    timestamp_str = timestamp_str.strip()
+    # Parse the timestamp string with microseconds
     time_obj = datetime.strptime(timestamp_str, "%H:%M:%S.%f")
+    # Convert the time to total seconds
     total_seconds = time_obj.hour * 3600 + time_obj.minute * 60 + time_obj.second + time_obj.microsecond / 1e6
     return total_seconds
+
 
 # Function to read data from MPU6050 sensor
 def read_mpu6050():
@@ -34,7 +41,7 @@ def read_mpu6050():
 
         start_time = time.time()
         while (time.time() - start_time) < duration:
-            current_time = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+            current_time = datetime.now().strftime(' %H:%M:%S.%f')[:-3]  # Include microseconds
             temp = mpu.get_temp()
             accel_data = mpu.get_accel_data()
             gyro_data = mpu.get_gyro_data()
@@ -50,7 +57,8 @@ def read_mpu6050():
                 'Gyro_Z': gyro_data['z']
             })
 
-            time.sleep(0.1)  # Adjust sleep time as needed
+            time.sleep(0.01)  # Adjust sleep time as needed
+
 
 # Function to read data from RPLidar sensor
 def read_rplidar():
@@ -59,23 +67,26 @@ def read_rplidar():
     
     # Open the data file for writing
     with open(data_file, 'w') as file:
+        file.write("Timestamp, Timestamp_number, Quality, Angle, Distance, X, Y\n")  # Headers
+        
         start_time = time.time()
         
         # Collect data for the specified duration
         for scan in lidar.iter_measurments():
-            timestamp = datetime.now()
+            timestamp = datetime.now()  # Update timestamp for each scan
             _, quality, angle, distance = scan
             x = (distance * math.cos((angle * (math.pi / 180)))) / 10
             y = (distance * math.sin((angle * (math.pi / 180)))) / 10
 
-            time_str = timestamp.strftime("%H:%M:%S.%f")[:-2]
+            time_str = timestamp.strftime(" %H:%M:%S.%f")[:-3]  # Include microseconds
             timestamp_number = timestamp_to_seconds(time_str)
-            regular_timestamp = timestamp.strftime("%H:%M:%S.%f")[:-2]
+            regular_timestamp = timestamp.strftime("%H:%M:%S.%f")[:-3]  # Include microseconds
 
             file.write(f"{regular_timestamp}, {timestamp_number}, {quality}, {angle}, {distance}, {x}, {y}\n")
 
             if (time.time() - start_time) >= duration:
                 break
+
 
 # Start threads for both sensor readings
 thread_mpu6050 = threading.Thread(target=read_mpu6050)
